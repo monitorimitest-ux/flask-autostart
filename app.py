@@ -1,21 +1,21 @@
 from flask import Flask, render_template
-import subprocess
+from main import run
 import threading
+import os
 
 app = Flask(__name__)
 
-# Function to run the script in the background
-def run_script_in_background():
-    subprocess.run(['python', 'main.py'])
+LOCK_FILE = "/tmp/main_has_run.lock"
 
-# Route to render the "classic 404 page" style homepage and run the script
-@app.route('/')
+@app.route("/")
 def home():
-    # Run the script in the background
-    threading.Thread(target=run_script_in_background).start()
-    
-    # Render a 404-style page for the homepage
-    return render_template('404.html')
+    if not os.path.exists(LOCK_FILE):
+        # create lock so it runs only once per container
+        open(LOCK_FILE, "w").close()
 
-if __name__ == '__main__':
-    app.run(debug=True)
+        threading.Thread(
+            target=run,
+            daemon=True
+        ).start()
+
+    return render_template("404.html")
